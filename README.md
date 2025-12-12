@@ -187,6 +187,21 @@ When you add new models to your library:
 1. Run `python run_indexer.py` (incremental by default)
 2. Click "Reload Catalog" in the web interface
 
+## Rendering Scripts
+
+The `scripts/` directory contains Blender Python scripts for automated rendering:
+
+- `product_renders.py`: Creates professional product brochure shots from multiple angles.
+- `hero_icbm.py`: Creates cinematic shots for the Topol-M ICBM.
+- `hero_icbm_steam.py`: Adds volumetric steam effects to the ICBM hero shots.
+- `final_render.py`: Basic high-quality render setup.
+
+To run a script (e.g., the steam effect render):
+
+```bash
+blender --background --python scripts/hero_icbm_steam.py
+```
+
 ## Future Plans
 
 - Thumbnail generation
