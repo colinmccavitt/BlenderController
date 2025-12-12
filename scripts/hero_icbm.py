@@ -1,4 +1,4 @@
-"""Hero shot of the Topol-M ICBM - bright studio lighting"""
+"""Cinematic ICBM shot - dramatic low angle like in a silo"""
 import bpy
 import math
 from mathutils import Vector
@@ -34,111 +34,135 @@ center = (min_co + max_co) / 2
 size = max_co - min_co
 longest = max(size.x, size.y, size.z)
 
-print(f"Model size: {size.x:.1f} x {size.y:.1f} x {size.z:.1f}")
+# Rotate missile to stand vertically (currently lying on X axis)
+for obj in bpy.context.scene.objects:
+    if obj.type == 'MESH':
+        obj.rotation_euler = (0, math.radians(90), 0)  # Rotate to stand up (90 deg to fix upside down)
 
-# Military green matte material
-body_mat = bpy.data.materials.new(name="MissileBody")
+bpy.ops.object.select_all(action='SELECT')
+bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+# Recalculate bounds after rotation
+min_co = Vector((float('inf'),) * 3)
+max_co = Vector((float('-inf'),) * 3)
+for obj in bpy.context.scene.objects:
+    if obj.type == 'MESH':
+        for v in obj.data.vertices:
+            world_v = obj.matrix_world @ v.co
+            min_co = Vector((min(min_co.x, world_v.x), min(min_co.y, world_v.y), min(min_co.z, world_v.z)))
+            max_co = Vector((max(max_co.x, world_v.x), max(max_co.y, world_v.y), max(max_co.z, world_v.z)))
+
+center = (min_co + max_co) / 2
+size = max_co - min_co
+height = size.z
+
+print(f"Missile height: {height:.1f} units")
+
+# Weathered military metal material
+body_mat = bpy.data.materials.new(name="WeatheredMetal")
 body_mat.use_nodes = True
-bsdf = body_mat.node_tree.nodes.get("Principled BSDF")
-if bsdf:
-    bsdf.inputs['Base Color'].default_value = (0.25, 0.30, 0.22, 1)  # Olive green
-    bsdf.inputs['Metallic'].default_value = 0.1
-    bsdf.inputs['Roughness'].default_value = 0.6
+nodes = body_mat.node_tree.nodes
+links = body_mat.node_tree.links
 
-# Metallic details
-metal_mat = bpy.data.materials.new(name="MetalDetails")
-metal_mat.use_nodes = True
-bsdf = metal_mat.node_tree.nodes.get("Principled BSDF")
+bsdf = nodes.get("Principled BSDF")
 if bsdf:
-    bsdf.inputs['Base Color'].default_value = (0.5, 0.48, 0.45, 1)  # Brushed steel
-    bsdf.inputs['Metallic'].default_value = 0.8
-    bsdf.inputs['Roughness'].default_value = 0.3
+    bsdf.inputs['Base Color'].default_value = (0.35, 0.38, 0.32, 1)  # Weathered olive
+    bsdf.inputs['Metallic'].default_value = 0.4
+    bsdf.inputs['Roughness'].default_value = 0.55
+
+# Dark nose cone
+nose_mat = bpy.data.materials.new(name="NoseCone")
+nose_mat.use_nodes = True
+bsdf = nose_mat.node_tree.nodes.get("Principled BSDF")
+if bsdf:
+    bsdf.inputs['Base Color'].default_value = (0.08, 0.08, 0.08, 1)  # Almost black
+    bsdf.inputs['Metallic'].default_value = 0.2
+    bsdf.inputs['Roughness'].default_value = 0.4
+
+# Stage separator bands
+band_mat = bpy.data.materials.new(name="StageBands")
+band_mat.use_nodes = True
+bsdf = band_mat.node_tree.nodes.get("Principled BSDF")
+if bsdf:
+    bsdf.inputs['Base Color'].default_value = (0.5, 0.48, 0.42, 1)
+    bsdf.inputs['Metallic'].default_value = 0.7
+    bsdf.inputs['Roughness'].default_value = 0.35
 
 # Apply materials
 for obj in bpy.context.scene.objects:
     if obj.type == 'MESH':
         obj.data.materials.clear()
-        if 'Metal' in obj.name:
-            obj.data.materials.append(metal_mat)
+        if 'Metal-1' in obj.name:  # Top section
+            obj.data.materials.append(nose_mat)
+        elif 'Metal' in obj.name:
+            obj.data.materials.append(band_mat)
         else:
             obj.data.materials.append(body_mat)
 
-# Simple gradient background - dark to slightly lighter
-world = bpy.data.worlds.new("Studio")
+# Dark atmospheric background with slight blue
+world = bpy.data.worlds.new("SiloAtmosphere")
 bpy.context.scene.world = world
 world.use_nodes = True
 nodes = world.node_tree.nodes
 nodes.clear()
 
 bg = nodes.new('ShaderNodeBackground')
-bg.inputs['Color'].default_value = (0.15, 0.15, 0.18, 1)  # Medium gray-blue
-bg.inputs['Strength'].default_value = 1.0
+bg.inputs['Color'].default_value = (0.02, 0.025, 0.04, 1)  # Very dark blue
+bg.inputs['Strength'].default_value = 0.3
 out = nodes.new('ShaderNodeOutputWorld')
 world.node_tree.links.new(bg.outputs['Background'], out.inputs['Surface'])
 
-# Close, powerful studio lighting
-light_dist = longest * 0.8  # Closer lights
+# Volumetrics handled by Cycles naturally
 
-# Big soft key light
-key = bpy.data.lights.new("Key", 'AREA')
-key.energy = 150  # Lower energy but much closer
-key.color = (1.0, 0.97, 0.93)
-key.size = longest * 1.5  # Very large soft light
-key_obj = bpy.data.objects.new("Key", key)
-bpy.context.collection.objects.link(key_obj)
-key_obj.location = (center.x + light_dist, center.y - light_dist * 0.8, center.z + light_dist * 0.5)
+# Dramatic lighting from above (like silo opening)
+# Main sunlight from above
+sun = bpy.data.lights.new("SiloLight", 'SUN')
+sun.energy = 3
+sun.color = (1.0, 0.98, 0.95)
+sun.angle = math.radians(5)  # Sharp shadows
+sun_obj = bpy.data.objects.new("SiloLight", sun)
+bpy.context.collection.objects.link(sun_obj)
+sun_obj.location = (center.x, center.y, center.z + height * 2)
+sun_obj.rotation_euler = (math.radians(15), 0, math.radians(20))
 
-# Fill from below-left
-fill = bpy.data.lights.new("Fill", 'AREA')
-fill.energy = 50
-fill.color = (0.9, 0.92, 1.0)
-fill.size = longest
-fill_obj = bpy.data.objects.new("Fill", fill)
+# Soft fill from the side (ambient silo light)
+fill = bpy.data.lights.new("AmbientFill", 'AREA')
+fill.energy = 80
+fill.color = (0.7, 0.75, 0.85)  # Cool blue ambient
+fill.size = height * 2
+fill_obj = bpy.data.objects.new("AmbientFill", fill)
 bpy.context.collection.objects.link(fill_obj)
-fill_obj.location = (center.x - light_dist * 0.7, center.y - light_dist * 0.5, center.z - light_dist * 0.2)
+fill_obj.location = (center.x + height * 0.3, center.y - height * 0.5, center.z + height * 0.3)
 
-# Strong rim for edge definition
-rim = bpy.data.lights.new("Rim", 'AREA')
-rim.energy = 200
-rim.color = (1.0, 1.0, 1.0)
-rim.size = longest * 0.5
-rim_obj = bpy.data.objects.new("Rim", rim)
+# Rim light from behind/above for edge definition
+rim = bpy.data.lights.new("RimLight", 'SPOT')
+rim.energy = 500
+rim.color = (1.0, 0.95, 0.9)
+rim.spot_size = math.radians(60)
+rim.spot_blend = 0.5
+rim_obj = bpy.data.objects.new("RimLight", rim)
 bpy.context.collection.objects.link(rim_obj)
-rim_obj.location = (center.x, center.y + light_dist, center.z + light_dist * 0.3)
-
-# Camera - dramatic diagonal composition
-cam = bpy.data.cameras.new('HeroCam')
-cam.lens = 55
-cam.clip_start = 0.01
-cam.clip_end = longest * 50
-cam_obj = bpy.data.objects.new('HeroCam', cam)
-bpy.context.collection.objects.link(cam_obj)
-
-distance = longest * 1.3
-angle_h = math.radians(25)
-
-cam_obj.location = (
-    center.x + distance * math.sin(angle_h),
-    center.y - distance * math.cos(angle_h),
-    center.z + distance * 0.15
-)
-
-direction = center - cam_obj.location
+rim_obj.location = (center.x - height * 0.2, center.y + height * 0.3, center.z + height * 1.5)
+# Point down at missile
+direction = Vector((center.x, center.y, center.z + height * 0.3)) - rim_obj.location
 rot_quat = direction.to_track_quat('-Z', 'Y')
-cam_obj.rotation_euler = rot_quat.to_euler()
+rim_obj.rotation_euler = rot_quat.to_euler()
 
-bpy.context.scene.camera = cam_obj
+# =============================================================================
+# CAMERA & RENDERING SETUP
+# =============================================================================
 
-# Render settings
+# Common render settings
 scene = bpy.context.scene
 scene.render.engine = 'CYCLES'
-scene.cycles.samples = 256
+scene.cycles.samples = 512
 scene.cycles.use_denoising = True
 scene.render.resolution_x = 1920
 scene.render.resolution_y = 1080
 scene.render.film_transparent = False
+scene.view_settings.look = 'AgX - High Contrast'
 
-# GPU
+# GPU Setup
 try:
     prefs = bpy.context.preferences.addons['cycles'].preferences
     prefs.compute_device_type = 'CUDA'
@@ -148,7 +172,104 @@ try:
 except:
     pass
 
-print("Rendering...")
-scene.render.filepath = r'C:\Docs\Code\BlenderController\renders\Topol-M\hero.png'
-bpy.ops.render.render(write_still=True)
-print("Done!")
+# Define views to render
+# (name, lens, location_func, target_func, focus_target_func, fstop)
+nose_z = max_co.z
+bottom_z = min_co.z
+mid_z = (nose_z + bottom_z) / 2
+
+views = [
+    (
+        "hero_nose_down", 
+        20, # Even wider angle for more perspective distortion
+        # Camera Loc: Very close to the nose, slightly above
+        lambda: (center.x + height * 0.05, center.y + height * 0.05, nose_z + height * 0.02),
+        # Look At: Down towards the middle
+        lambda: Vector((center.x, center.y, bottom_z + height * 0.3)),
+        # Focus: On the nose cone (VERY close)
+        lambda: Vector((center.x, center.y, nose_z - height * 0.02)),
+        1.8 # Slightly deeper DOF because we are so close, to keep nose sharp
+    ),
+    (
+        "hero_base_up", 
+        24, 
+        # Camera Loc: Low at base
+        lambda: (center.x + height * 0.08, center.y - height * 0.15, bottom_z + height * 0.05),
+        # Look At: Up towards the nose
+        lambda: Vector((center.x, center.y, nose_z - height * 0.1)),
+        # Focus: On the base/mid section (approx)
+        lambda: Vector((center.x, center.y, bottom_z + height * 0.2)),
+        2.8 # Moderate DOF
+    ),
+    (
+        "hero_silo_top", 
+        35, 
+        # Camera Loc: Straight down from high up
+        lambda: (center.x, center.y, nose_z + height * 0.5),
+        # Look At: Straight down
+        lambda: Vector((center.x, center.y, bottom_z)),
+        # Focus: On the nose
+        lambda: Vector((center.x, center.y, nose_z)),
+        4.0 # Deeper DOF
+    ),
+     (
+        "hero_mid_dramatic", 
+        50, 
+        # Camera Loc: Mid height, side view
+        lambda: (center.x - height * 0.3, center.y - height * 0.3, mid_z),
+        # Look At: Center
+        lambda: Vector((center.x, center.y, mid_z)),
+        # Focus: Center
+        lambda: Vector((center.x, center.y, mid_z)),
+        1.8 # Shallow DOF
+    ),
+    (
+        "hero_side_wide_dramatic",
+        16, # Ultra wide angle
+        # Camera Loc: Low to the ground, far to the side
+        lambda: (center.x + height * 0.4, center.y + height * 0.4, bottom_z + height * 0.1),
+        # Look At: Slightly up at the center of the missile
+        lambda: Vector((center.x, center.y, mid_z)),
+        # Focus: On the body, roughly 1/3 up
+        lambda: Vector((center.x, center.y, bottom_z + height * 0.3)),
+        5.6 # Deeper DOF to keep more of the massive shape in focus
+    )
+]
+
+for name, lens, loc_func, target_func, focus_func, fstop in views:
+    print(f"Setting up view: {name}")
+    
+    # Create distinct camera for this view
+    cam = bpy.data.cameras.new(name)
+    cam.dof.use_dof = True
+    cam_obj = bpy.data.objects.new(name, cam)
+    bpy.context.collection.objects.link(cam_obj)
+    
+    # Setup Camera
+    cam.lens = lens
+    cam.dof.aperture_fstop = fstop
+    
+    # Position
+    cam_obj.location = loc_func()
+    
+    # Rotation (Track To)
+    direction = target_func() - cam_obj.location
+    rot_quat = direction.to_track_quat('-Z', 'Y')
+    cam_obj.rotation_euler = rot_quat.to_euler()
+    
+    # Focus
+    focus_point = focus_func()
+    cam.dof.focus_distance = (focus_point - cam_obj.location).length
+    
+    # Set as active for render
+    scene.camera = cam_obj
+    
+    # Render
+    scene.render.filepath = rf'C:\Docs\Code\BlenderController\renders\Topol-M\{name}.png'
+    bpy.ops.render.render(write_still=True)
+
+# Save the blend file so the user can inspect it
+output_blend = r'C:\Docs\Code\BlenderController\renders\Topol-M\cinematic_setup.blend'
+bpy.ops.wm.save_as_mainfile(filepath=output_blend)
+print(f"Saved scene to {output_blend}")
+print("All cinematic shots setup complete!")
