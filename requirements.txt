@@ -1,0 +1,25 @@
+# BlenderController - Asset Indexer & Viewer
+# Python 3.10+ required
+
+# Web server
+flask==3.0.0
+flask-cors==4.0.0
+
+# File handling
+python-magic-bin==0.4.14  # Windows file type detection
+rarfile==4.1              # RAR archive extraction
+py7zr==0.21.0             # 7z archive extraction
+
+# Hashing and utilities
+xxhash==3.4.1             # Fast hashing
+tqdm==4.66.1              # Progress bars
+humanize==4.9.0           # Human-readable file sizes
+
+# Image processing (for thumbnails)
+Pillow==10.1.0
+
+# Search
+rapidfuzz==3.5.2          # Fuzzy string matching
+
+
+
