@@ -270,7 +270,7 @@ def setup_render_settings():
     # Output format
     scene.render.image_settings.file_format = 'PNG'
     scene.render.image_settings.color_mode = 'RGBA'
-    scene.render.film_transparent = True  # Transparent background option
+    scene.render.film_transparent = False  # Use solid background for visibility
 
 
 def setup_world():

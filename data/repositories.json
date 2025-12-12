@@ -1,0 +1,28 @@
+{
+  "version": "1.0",
+  "repositories": [
+    {
+      "id": "lendrum-server",
+      "name": "Lendrum Server - Solid Models",
+      "path": "\\\\lendrum_server\\private\\Solid Models",
+      "type": "server",
+      "priority": 100,
+      "enabled": true,
+      "description": "Primary shared repository on Lendrum server - available when on network"
+    },
+    {
+      "id": "local-asus14",
+      "name": "Local Solid Models (asus-14)",
+      "path": "C:\\Docs\\SolidModels",
+      "type": "local",
+      "priority": 80,
+      "enabled": true,
+      "description": ""
+    }
+  ],
+  "settings": {
+    "prefer_local_when_available": true,
+    "check_server_timeout_seconds": 5,
+    "sync_on_startup": false
+  }
+}
